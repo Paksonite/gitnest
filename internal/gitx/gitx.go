@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -1078,6 +1079,49 @@ func PushRejected(err error) bool {
 	}
 	return strings.Contains(ge.Output, "non-fast-forward") || strings.Contains(ge.Output, "fetch first") ||
 		strings.Contains(ge.Output, "[rejected]")
+}
+
+// Sign-in problems: what git or ssh would have asked in a terminal, which
+// gitnest turns off (GIT_TERMINAL_PROMPT=0, ssh BatchMode).
+const (
+	SignInPassword = "password" // HTTPS with no saved username and password
+	SignInHostKey  = "host key" // ssh doesn't know the server's key yet
+	SignInSSHKey   = "ssh key"  // ssh had no key the server accepts (a locked one, say)
+)
+
+// SignInNeeded reports whether err is git failing for want of asking
+// something in the terminal: which kind, and the server when git names it.
+func SignInNeeded(err error) (kind, host string, ok bool) {
+	var ge *Error
+	if !errors.As(err, &ge) || ge.Timeout > 0 || ge.Canceled {
+		return "", "", false
+	}
+	out := ge.Output
+	switch {
+	case strings.Contains(out, "could not read Username for '"), strings.Contains(out, "could not read Password for '"):
+		_, rest, _ := strings.Cut(out, " for '")
+		u, _, _ := strings.Cut(rest, "'")
+		if pu, err := url.Parse(u); err == nil && pu.Host != "" {
+			u = pu.Host
+		}
+		return SignInPassword, u, true
+	case strings.Contains(out, "Host key verification failed"):
+		return SignInHostKey, "", true
+	case strings.Contains(out, "Permission denied (publickey"):
+		return SignInSSHKey, "", true
+	}
+	return "", "", false
+}
+
+// CredentialHelper is the credential helper git uses in dir (the last one
+// configured), or "" when none is set up.
+func CredentialHelper(ctx context.Context, dir string) string {
+	out, err := run(ctx, kRead, dir, nil, "config", "--get-all", "credential.helper")
+	if err != nil {
+		return ""
+	}
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
 }
 
 // ------------------------------------------------------------------ stash

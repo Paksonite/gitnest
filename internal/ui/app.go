@@ -294,7 +294,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.busy = ""
 		if m.err != nil {
 			a.setToast(m.err.Error(), true)
-			return a, nil
+			cmd, _ := a.offerSignIn("", m.err) // push: the label isn't known here
+			return a, cmd
 		}
 		return a, m.next(m.ok)
 	case checkMsg:
@@ -304,6 +305,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, nil
 		}
 		return a, m.next(m.pushed)
+	case signInDoneMsg:
+		return a, a.onSignInDone(m)
 	case execDoneMsg:
 		if m.err != nil {
 			a.setToast(m.err.Error(), true)
@@ -503,6 +506,9 @@ func (a *App) onOp(m opMsg) tea.Cmd {
 			msg += "  ·  ! details"
 		}
 		a.setToast(msg, true)
+		if cmd, ok := a.offerSignIn(m.label, m.err); ok {
+			return tea.Batch(cmd, a.reloadCurrent())
+		}
 	case m.msg != "":
 		a.setToast(m.msg, false)
 	default:

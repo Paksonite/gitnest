@@ -16,10 +16,14 @@ do.
   the terminal has true colour: `GITNEST_COLOR=truecolor`.
 - **`gitnest: command not found` after the install script** — add
   `~/.local/bin` to your `PATH`.
-- **Push or fetch fails without asking for a password** — gitnest never
-  prompts: use an SSH agent (`ssh-add`) or a credential helper
-  (macOS: `osxkeychain`, Linux: `git config --global credential.helper store`
-  or `libsecret`). `!` shows git's full error.
+- **Pull, push or fetch fails with "could not read Username", "Host key
+  verification failed" or "Permission denied (publickey)"** — gitnest runs
+  git without a terminal to ask in, so it offers to run `git fetch` in the
+  terminal once: git or ssh asks there, and the credential helper keeps the
+  password (fetch changes no local branch). Without a helper git asks every
+  time: set one up (macOS: `git config --global credential.helper osxkeychain`,
+  Linux: `store` or `libsecret`), or use an SSH agent (`ssh-add`). `!` shows
+  git's full error.
 - **Long lines in the shell are cut off instead of wrapping** — gitnest
   turns line wrapping off while it runs, so a frame drawn as the window
   shrinks can't scroll the screen, and turns it back on when it quits. If it
